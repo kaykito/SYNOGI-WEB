@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite");
+const blog = require("./lib/blog");
 
 const PORT = Number(process.env.PORT) || 8080;
 const ROOT = __dirname;
@@ -36,6 +37,17 @@ db.exec(`
     url TEXT NOT NULL DEFAULT '',
     pos INTEGER NOT NULL,
     active INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE TABLE IF NOT EXISTS posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    cover TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft',
+    published_at TEXT,
+    updated_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS views (day TEXT PRIMARY KEY, n INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS visitors (day TEXT, vid TEXT, PRIMARY KEY (day, vid));
@@ -130,7 +142,7 @@ function send(res, code, body, headers = {}) {
   });
   res.end(json ? JSON.stringify(body) : body);
 }
-function readJson(req) {
+function readJson(req, max = 8192) {
   return new Promise((resolve, reject) => {
     if (!/^application\/json/.test(req.headers["content-type"] || ""))
       return reject(Object.assign(new Error("Harus JSON"), { code: 415 }));
@@ -138,7 +150,7 @@ function readJson(req) {
     const chunks = [];
     req.on("data", (c) => {
       size += c.length;
-      if (size > 8192) {
+      if (size > max) {
         req.destroy();
         reject(Object.assign(new Error("Terlalu besar"), { code: 413 }));
       } else chunks.push(c);
@@ -175,6 +187,29 @@ function cleanProduct(b) {
     url,
     active: b.active === false || b.active === 0 ? 0 : 1,
   };
+}
+function cleanPost(b) {
+  const slug = String(b.slug ?? "")
+      .trim()
+      .toLowerCase(),
+    title = String(b.title ?? "").trim(),
+    summary = String(b.summary ?? "").trim(),
+    cover = String(b.cover ?? "").trim(),
+    body = String(b.body ?? ""),
+    status = b.status === "published" ? "published" : "draft";
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 80)
+    throw bad(
+      "Alamat (slug) hanya huruf kecil, angka, dan tanda hubung, maks. 80 karakter",
+    );
+  if (!title || title.length > 120)
+    throw bad("Judul wajib diisi (maks. 120 karakter)");
+  if (summary.length > 200) throw bad("Ringkasan maks. 200 karakter");
+  if (cover && (!/^(https?:\/\/|\/(?!\/))/i.test(cover) || cover.length > 300))
+    throw bad("Gambar sampul harus link http(s) atau alamat yang diawali /");
+  if (body.length > 60000) throw bad("Isi artikel terlalu panjang");
+  if (status === "published" && !body.trim())
+    throw bad("Isi artikel masih kosong");
+  return { slug, title, summary, cover, body, status };
 }
 const bad = (m) => Object.assign(new Error(m), { code: 400 });
 
@@ -328,6 +363,104 @@ async function api(req, res, url) {
     );
   }
 
+  if (route === "GET /api/admin/posts")
+    return send(
+      res,
+      200,
+      db
+        .prepare(
+          `SELECT p.id, p.slug, p.title, p.status, p.published_at, p.updated_at,
+            COALESCE((SELECT SUM(n) FROM events WHERE kind = 'post' AND name = p.slug), 0) AS views
+           FROM posts p ORDER BY COALESCE(p.published_at, p.updated_at) DESC`,
+        )
+        .all(),
+    );
+  if (route === "POST /api/admin/preview")
+    return send(res, 200, {
+      html: blog.markdown(
+        String((await readJson(req, 70000)).body ?? "").slice(0, 60000),
+      ),
+    });
+  if (route === "POST /api/admin/posts") {
+    const p = cleanPost(await readJson(req, 70000));
+    const now = new Date().toISOString();
+    try {
+      const r = db
+        .prepare(
+          "INSERT INTO posts (slug, title, summary, cover, body, status, published_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .run(
+          p.slug,
+          p.title,
+          p.summary,
+          p.cover,
+          p.body,
+          p.status,
+          p.status === "published" ? now : null,
+          now,
+        );
+      return send(res, 201, { id: Number(r.lastInsertRowid) });
+    } catch (e) {
+      if (/UNIQUE/.test(e.message))
+        throw Object.assign(new Error("Alamat (slug) itu sudah dipakai"), {
+          code: 409,
+        });
+      throw e;
+    }
+  }
+  const pm = url.pathname.match(/^\/api\/admin\/posts\/(\d+)$/);
+  if (pm && req.method === "GET") {
+    const row = db
+      .prepare("SELECT * FROM posts WHERE id = ?")
+      .get(Number(pm[1]));
+    return row ? send(res, 200, row) : send(res, 404, { error: "Tidak ada" });
+  }
+  if (pm && req.method === "PUT") {
+    const p = cleanPost(await readJson(req, 70000));
+    const old = db
+      .prepare("SELECT slug, published_at FROM posts WHERE id = ?")
+      .get(Number(pm[1]));
+    if (!old) return send(res, 404, { error: "Tidak ada" });
+    const now = new Date().toISOString();
+    try {
+      db.prepare(
+        "UPDATE posts SET slug = ?, title = ?, summary = ?, cover = ?, body = ?, status = ?, published_at = ?, updated_at = ? WHERE id = ?",
+      ).run(
+        p.slug,
+        p.title,
+        p.summary,
+        p.cover,
+        p.body,
+        p.status,
+        old.published_at || (p.status === "published" ? now : null),
+        now,
+        Number(pm[1]),
+      );
+    } catch (e) {
+      if (/UNIQUE/.test(e.message))
+        throw Object.assign(new Error("Alamat (slug) itu sudah dipakai"), {
+          code: 409,
+        });
+      throw e;
+    }
+    if (old.slug !== p.slug)
+      db.prepare(
+        "UPDATE events SET name = ? WHERE kind = 'post' AND name = ?",
+      ).run(p.slug, old.slug);
+    return send(res, 200, { ok: true });
+  }
+  if (pm && req.method === "DELETE") {
+    const old = db
+      .prepare("SELECT slug FROM posts WHERE id = ?")
+      .get(Number(pm[1]));
+    if (!old) return send(res, 404, { error: "Tidak ada" });
+    db.prepare("DELETE FROM posts WHERE id = ?").run(Number(pm[1]));
+    db.prepare("DELETE FROM events WHERE kind = 'post' AND name = ?").run(
+      old.slug,
+    );
+    return send(res, 200, { ok: true });
+  }
+
   if (route === "GET /api/admin/stats") {
     const days = Math.min(
       90,
@@ -383,9 +516,15 @@ async function api(req, res, url) {
         "SELECT name, SUM(n) AS n FROM events WHERE kind = 'product' AND day >= ? GROUP BY name ORDER BY n DESC",
       )
       .all(from);
+    const topPosts = db
+      .prepare(
+        "SELECT p.title AS name, SUM(e.n) AS n FROM events e JOIN posts p ON p.slug = e.name WHERE e.kind = 'post' AND e.day >= ? GROUP BY e.name ORDER BY n DESC LIMIT 10",
+      )
+      .all(from);
     return send(res, 200, {
       days,
       series,
+      topPosts,
       total: {
         views: sum("views"),
         visitors: uniq,
@@ -398,6 +537,76 @@ async function api(req, res, url) {
   return send(res, 404, { error: "Tidak ada" });
 }
 
+// ---------- blog publik ----------
+function siteBase(req) {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, "");
+  const host = /^[a-z0-9.-]+(:\d+)?$/i.test(req.headers.host || "")
+    ? req.headers.host
+    : "localhost:" + PORT;
+  return `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${host}`;
+}
+const publishedPosts = () =>
+  db
+    .prepare(
+      "SELECT slug, title, summary, cover, published_at, updated_at FROM posts WHERE status = 'published' ORDER BY published_at DESC",
+    )
+    .all();
+function html(res, code, body, type = "text/html; charset=utf-8") {
+  res.writeHead(code, {
+    "Content-Type": type,
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin",
+  });
+  res.end(body);
+}
+function servePage(req, res, url) {
+  const p = url.pathname;
+  const base = siteBase(req);
+  if (p === "/blog") {
+    res.writeHead(301, { Location: "/blog/" });
+    return res.end();
+  }
+  if (p === "/blog/")
+    return html(res, 200, blog.renderIndex(base, publishedPosts()));
+  if (p === "/blog/feed.xml")
+    return html(
+      res,
+      200,
+      blog.renderFeed(base, publishedPosts().slice(0, 20)),
+      "application/rss+xml; charset=utf-8",
+    );
+  if (p === "/sitemap.xml")
+    return html(
+      res,
+      200,
+      blog.renderSitemap(base, publishedPosts()),
+      "application/xml; charset=utf-8",
+    );
+  if (p === "/robots.txt")
+    return html(
+      res,
+      200,
+      `User-agent: *\nDisallow: /admin/\nDisallow: /api/\nSitemap: ${base}/sitemap.xml\n`,
+      "text/plain; charset=utf-8",
+    );
+  const m = p.match(/^\/blog\/([a-z0-9-]{1,80})\/?$/);
+  const post = m && db.prepare("SELECT * FROM posts WHERE slug = ?").get(m[1]);
+  const preview = post && post.status !== "published";
+  if (!post || (preview && !authed(req)))
+    return html(res, 404, blog.renderNotFound(base));
+  if (!preview && req.method === "GET")
+    db.prepare(
+      "INSERT INTO events (day, kind, name, n) VALUES (?, 'post', ?, 1) ON CONFLICT(day, kind, name) DO UPDATE SET n = n + 1",
+    ).run(today(), post.slug);
+  return html(res, 200, blog.renderPost(base, post, preview));
+}
+const isPage = (p) =>
+  p === "/blog" ||
+  p.startsWith("/blog/") ||
+  p === "/sitemap.xml" ||
+  p === "/robots.txt";
+
 // ---------- file statis ----------
 function serveFile(req, res, url) {
   let p;
@@ -407,7 +616,12 @@ function serveFile(req, res, url) {
     return send(res, 400, "Bad request");
   }
   if (p === "/") p = "/index.html";
-  if (p === "/admin" || p === "/admin/") p = "/admin/index.html";
+  // tanpa garis miring penutup, tautan relatif (admin.css, admin.js) akan salah alamat
+  if (p === "/admin") {
+    res.writeHead(301, { Location: "/admin/" });
+    return res.end();
+  }
+  if (p === "/admin/") p = "/admin/index.html";
   const filePath = path.resolve(ROOT, "." + p);
   if (
     !filePath.startsWith(ROOT + path.sep) ||
@@ -438,6 +652,11 @@ http
     const url = new URL(req.url, "http://x");
     try {
       if (url.pathname.startsWith("/api/")) await api(req, res, url);
+      else if (
+        (req.method === "GET" || req.method === "HEAD") &&
+        isPage(url.pathname)
+      )
+        servePage(req, res, url);
       else if (req.method === "GET" || req.method === "HEAD")
         serveFile(req, res, url);
       else send(res, 405, "Method Not Allowed");

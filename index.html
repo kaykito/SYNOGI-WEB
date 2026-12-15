@@ -27,10 +27,18 @@
       name="claude:search"
       content="Prototipe website software house Synogi. Scroll untuk melihat pesawat ulang-alik digambar sebagai sketsa di kertas teknik, dirakit, diuji, lalu lepas landas ke orbit, mengikuti tahapan membuat software. Diakhiri daftar karya dan kontak."
     />
+    <!-- font dimuat tanpa memblokir tampilan: kalau Google Fonts lambat atau diblokir, halaman tetap jalan dengan font bawaan -->
     <link
       href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
     />
+    <noscript
+      ><link
+        href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap"
+        rel="stylesheet"
+    /></noscript>
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
@@ -183,6 +191,10 @@
                 <a href="mailto:halo@synogi.id" class="go">halo@synogi.id</a>
               </p>
               <p>Email</p>
+            </div>
+            <div>
+              <p class="big mono"><a href="/blog/" class="go">Baca blog</a></p>
+              <p>Catatan kami</p>
             </div>
           </div>
           <footer class="credit mono">

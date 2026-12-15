@@ -362,3 +362,119 @@ dialog h2 {
     grid-template-columns: 90px 1fr 36px;
   }
 }
+
+dialog.wide {
+  width: min(860px, calc(100% - 24px));
+  max-height: calc(100svh - 24px);
+  overflow: auto;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+@media (max-width: 640px) {
+  .two {
+    grid-template-columns: 1fr;
+  }
+}
+select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font: inherit;
+  color: var(--ink);
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.tabs .hint {
+  margin: 0 0 0 8px;
+  font-size: 12px;
+}
+.seg-b {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.seg-b[aria-pressed="true"] {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: #fff;
+  font-weight: 600;
+}
+#postBody {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 14px;
+}
+#postPreview {
+  min-height: 300px;
+  max-height: 55svh;
+  overflow: auto;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.prose h2,
+.prose h3,
+.prose h4 {
+  margin: 1.4em 0 0.4em;
+}
+.prose p,
+.prose ul,
+.prose ol,
+.prose pre,
+.prose blockquote {
+  margin: 0 0 1em;
+}
+.prose img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+.prose blockquote {
+  padding-left: 14px;
+  border-left: 3px solid var(--acc);
+  color: var(--soft);
+}
+.prose code {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.prose pre {
+  padding: 12px;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 8px;
+}
+.prose pre code {
+  background: none;
+  padding: 0;
+}
+.prose a,
+.hint a {
+  color: var(--acc);
+}
+
+.prose h2,
+.prose h3,
+.prose h4 {
+  color: var(--ink);
+  font-size: 19px;
+}

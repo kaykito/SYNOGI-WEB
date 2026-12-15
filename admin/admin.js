@@ -1,3 +1,19 @@
+// kalau ada yang gagal, tampilkan penyebabnya di layar (bukan halaman kosong)
+addEventListener("error", (e) => {
+  const b = document.getElementById("boot");
+  if (b && !b.dataset.shown) {
+    b.dataset.shown = 1;
+    b.style.color = "#b3261e";
+    b.textContent =
+      "Galat: " +
+      (e.message || "tidak diketahui") +
+      " (" +
+      (e.filename || "").split("/").pop() +
+      ":" +
+      e.lineno +
+      ")";
+  }
+});
 const $ = (id) => document.getElementById(id);
 const num = new Intl.NumberFormat("id-ID");
 let days = 30,
@@ -32,11 +48,13 @@ const el = (tag, props = {}, ...kids) => {
 };
 
 function show(loggedIn) {
+  $("boot").hidden = true;
   $("login").hidden = loggedIn;
   $("app").hidden = !loggedIn;
   if (loggedIn) {
     loadStats();
     loadProducts();
+    loadPosts();
   } else $("pw").focus();
 }
 
@@ -91,6 +109,26 @@ async function loadStats() {
     ),
   );
   drawChart(s.series);
+  $("topPosts").replaceChildren(
+    ...(s.topPosts.length
+      ? s.topPosts.map((p) => {
+          const bar = el("i");
+          bar.style.width = (p.n / Math.max(1, s.topPosts[0].n)) * 100 + "%";
+          return el(
+            "li",
+            {},
+            el("span", { textContent: p.name }),
+            el("div", {}, bar),
+            el("em", { textContent: num.format(p.n) }),
+          );
+        })
+      : [
+          el("li", {
+            className: "empty",
+            textContent: "Belum ada artikel yang dibaca.",
+          }),
+        ]),
+  );
   const max = Math.max(1, ...s.products.map((p) => p.n));
   $("topProducts").replaceChildren(
     ...(s.products.length
@@ -315,6 +353,165 @@ form.onsubmit = async (e) => {
     $("pMsg").textContent = err.message;
   }
 };
+
+// ---------- artikel ----------
+const pf = $("postForm");
+let editingPost = null,
+  slugTouched = false;
+const fmt = (iso) =>
+  iso
+    ? new Date(iso).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
+async function loadPosts() {
+  let list;
+  try {
+    list = await api("GET", "/api/admin/posts");
+  } catch (e) {
+    return toast(e.message);
+  }
+  $("posts").replaceChildren(
+    ...(list.length
+      ? list.map((p) => {
+          const tools = el("div", { className: "tools" });
+          tools.append(
+            el("a", {
+              className: "btn",
+              textContent: "Lihat",
+              href: "/blog/" + p.slug,
+              target: "_blank",
+              rel: "noopener",
+            }),
+            el("button", {
+              className: "btn",
+              textContent: "Ubah",
+              onclick: () => openPost(p.id),
+            }),
+            el("button", {
+              className: "btn danger",
+              textContent: "Hapus",
+              onclick: () => removePost(p),
+            }),
+          );
+          const title = el("div", { className: "name" }, p.title);
+          title.append(
+            el("span", {
+              className: "tag mono",
+              textContent: p.status === "published" ? "terbit" : "draf",
+            }),
+          );
+          const info = [
+            p.status === "published"
+              ? fmt(p.published_at)
+              : "diubah " + fmt(p.updated_at),
+            "/blog/" + p.slug,
+          ];
+          if (p.status === "published")
+            info.push(num.format(p.views) + " dibaca");
+          return el(
+            "li",
+            {},
+            el(
+              "div",
+              {},
+              title,
+              el("div", { className: "desc", textContent: info.join(" · ") }),
+            ),
+            tools,
+          );
+        })
+      : [el("li", { className: "empty", textContent: "Belum ada artikel." })]),
+  );
+}
+const slugify = (t) =>
+  t
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+function setTab(preview) {
+  $("tabWrite").setAttribute("aria-pressed", !preview);
+  $("tabPreview").setAttribute("aria-pressed", preview);
+  $("postBody").hidden = preview;
+  $("postPreview").hidden = !preview;
+}
+async function openPost(id) {
+  let p = {
+    title: "",
+    slug: "",
+    summary: "",
+    cover: "",
+    body: "",
+    status: "draft",
+  };
+  if (id) {
+    try {
+      p = await api("GET", "/api/admin/posts/" + id);
+    } catch (e) {
+      return toast(e.message);
+    }
+  }
+  editingPost = id || null;
+  slugTouched = !!id;
+  $("postTitle").textContent = id ? "Ubah artikel" : "Tulis artikel";
+  for (const k of ["title", "slug", "summary", "cover", "body", "status"])
+    pf[k].value = p[k];
+  $("postMsg").textContent = "";
+  setTab(false);
+  $("postDlg").showModal();
+  pf.title.focus();
+}
+$("addPost").onclick = () => openPost(null);
+$("postCancel").onclick = () => $("postDlg").close();
+pf.title.oninput = () => {
+  if (!slugTouched) pf.slug.value = slugify(pf.title.value);
+};
+pf.slug.oninput = () => (slugTouched = true);
+$("tabWrite").onclick = () => setTab(false);
+$("tabPreview").onclick = async () => {
+  setTab(true);
+  try {
+    $("postPreview").innerHTML =
+      (await api("POST", "/api/admin/preview", { body: pf.body.value })).html ||
+      "<p class='hint'>Belum ada isi.</p>";
+  } catch (e) {
+    $("postPreview").textContent = e.message;
+  }
+};
+pf.onsubmit = async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(
+    ["title", "slug", "summary", "cover", "body", "status"].map((k) => [
+      k,
+      pf[k].value,
+    ]),
+  );
+  try {
+    if (editingPost) await api("PUT", "/api/admin/posts/" + editingPost, data);
+    else await api("POST", "/api/admin/posts", data);
+    $("postDlg").close();
+    toast(data.status === "published" ? "Terbit" : "Draf tersimpan");
+    loadPosts();
+  } catch (err) {
+    $("postMsg").textContent = err.message;
+  }
+};
+async function removePost(p) {
+  if (!confirm('Hapus artikel "' + p.title + '"? Ini tidak bisa dibatalkan.'))
+    return;
+  try {
+    await api("DELETE", "/api/admin/posts/" + p.id);
+    toast("Dihapus");
+    loadPosts();
+  } catch (e) {
+    toast(e.message);
+  }
+}
 
 api("GET", "/api/admin/me").then(
   () => show(true),

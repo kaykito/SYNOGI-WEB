@@ -6,13 +6,28 @@
     <meta name="robots" content="noindex" />
     <title>Admin · Synogi</title>
     <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <!-- font dimuat tanpa memblokir tampilan: kalau Google Fonts lambat atau diblokir, halaman tetap jalan dengan font bawaan -->
     <link
       href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
     />
+    <noscript
+      ><link
+        href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap"
+        rel="stylesheet"
+    /></noscript>
     <link rel="stylesheet" href="admin.css" />
   </head>
   <body>
+    <p id="boot" style="font: 16px system-ui; padding: 24px; color: #14181a">
+      Memuat halaman admin…
+      <noscript
+        >JavaScript dimatikan di browser ini, jadi halaman admin tidak bisa
+        jalan.</noscript
+      >
+    </p>
     <main id="login" hidden>
       <form id="loginForm">
         <h1>SYNOGI <span class="mono">admin</span></h1>
@@ -64,6 +79,8 @@
           </figure>
           <h3>Produk paling sering dibuka</h3>
           <ul class="bars" id="topProducts"></ul>
+          <h3>Artikel paling banyak dibaca</h3>
+          <ul class="bars" id="topPosts"></ul>
         </section>
 
         <section>
@@ -77,8 +94,87 @@
           </p>
           <ul id="products" class="list"></ul>
         </section>
+        <section>
+          <div class="head">
+            <h2>Artikel</h2>
+            <button class="btn primary" id="addPost">+ Tulis artikel</button>
+          </div>
+          <p class="hint">
+            Artikel tampil di
+            <a href="/blog/" target="_blank" rel="noopener">/blog/</a> setelah
+            berstatus "Terbit". Draf hanya bisa dilihat olehmu.
+          </p>
+          <ul id="posts" class="list"></ul>
+        </section>
       </main>
     </div>
+
+    <dialog id="postDlg" class="wide">
+      <form id="postForm" method="dialog">
+        <h2 id="postTitle">Artikel</h2>
+        <div class="two">
+          <label>
+            Judul
+            <input name="title" maxlength="120" required />
+          </label>
+          <label>
+            Alamat (slug)
+            <input
+              name="slug"
+              maxlength="80"
+              required
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              placeholder="contoh-judul-artikel"
+            />
+          </label>
+        </div>
+        <label>
+          Ringkasan (tampil di daftar dan pratinjau link)
+          <textarea name="summary" rows="2" maxlength="200"></textarea>
+        </label>
+        <div class="two">
+          <label>
+            Gambar sampul (link, opsional)
+            <input
+              name="cover"
+              placeholder="https://… atau /assets/…"
+              maxlength="300"
+            />
+          </label>
+          <label>
+            Status
+            <select name="status">
+              <option value="draft">Draf</option>
+              <option value="published">Terbit</option>
+            </select>
+          </label>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" class="seg-b" id="tabWrite" aria-pressed="true">
+            Tulis
+          </button>
+          <button
+            type="button"
+            class="seg-b"
+            id="tabPreview"
+            aria-pressed="false"
+          >
+            Pratinjau
+          </button>
+          <span class="hint"
+            >Markdown: # Judul, **tebal**, *miring*, [teks](link),
+            ![alt](gambar), - daftar, > kutipan</span
+          >
+        </div>
+        <textarea name="body" id="postBody" rows="16" class="mono"></textarea>
+        <div id="postPreview" class="prose" hidden></div>
+        <p class="msg" id="postMsg" role="alert"></p>
+        <div class="row">
+          <button type="button" class="btn" id="postCancel">Batal</button>
+          <button class="btn primary">Simpan</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="dlg">
       <form id="pForm" method="dialog">
