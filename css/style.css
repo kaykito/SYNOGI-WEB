@@ -4,6 +4,7 @@
   --line: rgba(20, 24, 26, 0.28);
   --acc: #0b7f73;
   --halo: #e9e7e0;
+  --fade: #e7e7e7;
 }
 body.night {
   --ink: #eef3f4;
@@ -11,6 +12,7 @@ body.night {
   --line: rgba(238, 243, 244, 0.26);
   --acc: #35d6c3;
   --halo: #000;
+  --fade: #000;
 }
 html {
   scroll-behavior: smooth;
@@ -30,12 +32,25 @@ body > canvas {
   inset: 0;
   z-index: 0;
 }
-body.night nav::before {
+/* latar pudar di atas dan bawah layar, supaya teks yang digulir tidak menabrak logo dan menu */
+nav::before,
+header::before {
   content: "";
   position: absolute;
-  inset: -26px -6vw -18px;
   z-index: -1;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.82));
+  pointer-events: none;
+}
+nav::before {
+  inset: -30px -6vw -18px;
+  background: linear-gradient(transparent, var(--fade) 38%);
+}
+header::before {
+  inset: 0 0 auto;
+  height: 132px;
+  background: linear-gradient(var(--fade) 45%, transparent);
+}
+body.saver header::before {
+  opacity: 0;
 }
 .mono,
 .mono * {
@@ -629,5 +644,17 @@ body.pointing {
   }
   #countdown {
     left: 50%;
+  }
+}
+@media (max-width: 760px) {
+  /* Kontak: beri ruang agar pesawat terlihat dulu, formulir menyusul dengan latar gelap */
+  #s6 {
+    padding-top: 44vh;
+    padding-top: 44svh;
+  }
+  #s6 > div {
+    margin: 0 -20px;
+    padding: 36px 20px 0;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.72) 90px);
   }
 }

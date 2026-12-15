@@ -1912,7 +1912,7 @@ function build(dt) {
   if (station.visible) {
     const p = (t * 0.007 + 0.32) % 1;
     satPos
-      .set((1.2 - p * 1.3) * 2 - 1, 1 - (m ? 0.3 : 0.09 + p * 0.03) * 2, 0.5)
+      .set((1.2 - p * 1.3) * 2 - 1, 1 - (m ? 0.3 : 0.16 + p * 0.02) * 2, 0.5)
       .unproject(refCam);
     satPos
       .sub(home)
