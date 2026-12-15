@@ -245,6 +245,7 @@ const prof = [
   [68, 14],
   [65, 0.5],
 ];
+const FLAT = 0.55;
 const hullG = new THREE.LatheGeometry(
   prof.map(([py, r]) => new THREE.Vector2(r * K, Y(py))),
   96,
@@ -255,6 +256,12 @@ const hullG = new THREE.LatheGeometry(
     u = hullG.attributes.uv;
   for (let i = 0; i < p.count; i++)
     u.setY(i, (p.getY(i) - Y(560)) / (Y(65) - Y(560)));
+  // perut rata seperti orbiter asli (sisi -z), punggung tetap bulat
+  for (let i = 0; i < p.count; i++) {
+    const r = Math.hypot(p.getX(i), p.getZ(i));
+    p.setZ(i, Math.max(p.getZ(i), -FLAT * r));
+  }
+  hullG.computeVertexNormals();
 }
 const skin = tex(1024, 2048, (x) => {
   const cy = (py) => ((py - 65) / 495) * 2048,
@@ -363,7 +370,13 @@ mesh(
   mat(0xffffff, 0, 0.62, { map: skin, bumpMap: skin, bumpScale: 0.8 }),
 ).scale.z = 0.85;
 mesh(
-  new THREE.CircleGeometry(48 * K, 48),
+  (() => {
+    const g = new THREE.CircleGeometry(48 * K, 48),
+      p = g.attributes.position;
+    for (let i = 0; i < p.count; i++)
+      p.setY(i, Math.max(p.getY(i), -FLAT * 48 * K) * 0.85);
+    return g;
+  })(),
   dark,
   body,
   0,
@@ -550,16 +563,24 @@ decal(
     0.2,
   );
 });
-[216, 258].forEach((px) =>
-  mesh(
-    new THREE.CylinderGeometry(12 * K, 23 * K, 48 * K, 40, 1, true),
-    dark,
-    body,
-    X(px),
-    Y(578),
-    0,
+// tiga mesin utama (susunan segitiga) berbentuk lonceng, plus body flap di bawahnya
+const bellG = new THREE.LatheGeometry(
+    [
+      [0.14, -0.37],
+      [0.127, -0.24],
+      [0.1, -0.11],
+      [0.062, 0],
+    ].map(([r, y]) => new THREE.Vector2(r, y)),
+    40,
   ),
-);
+  bellMat = mat(0x70747e, 0.7, 0.38, { side: THREE.DoubleSide }),
+  SSME = [
+    [0, 0.2],
+    [-0.19, -0.04],
+    [0.19, -0.04],
+  ];
+for (const [x, z] of SSME) mesh(bellG, bellMat, body, x, Y(556), z);
+mesh(new THREE.BoxGeometry(0.56, 0.22, 0.025), dark, body, 0, Y(570), -0.2);
 const fs2 = new THREE.Shape(
   [
     [0.3, 440],
@@ -586,7 +607,7 @@ tail.rotation.y = -PI / 2;
 
 // api: inti panas, ekor tipis transparan; di ruang hampa (vac=1) melebar dan nyaris bening
 const flameU = { t: { value: 0 }, vac: { value: 0 } };
-function flame(r, len, inner, outer, power, px, py, angle) {
+function flame(r, len, inner, outer, power, px, py, z, vac = flameU.vac) {
   const g = new THREE.CylinderGeometry(r * 0.7, r * 1.5, len, 48, 48, true);
   g.translate(0, -len / 2, 0);
   const m = new THREE.ShaderMaterial({
@@ -596,7 +617,7 @@ function flame(r, len, inner, outer, power, px, py, angle) {
     side: THREE.DoubleSide,
     uniforms: {
       t: flameU.t,
-      vac: flameU.vac,
+      vac,
       a: { value: new THREE.Color(inner) },
       b: { value: new THREE.Color(outer) },
       pw: { value: power },
@@ -610,16 +631,11 @@ function flame(r, len, inner, outer, power, px, py, angle) {
   vec3 col=mix(a,b,smoothstep(0.,.55,k));float al=pow(max(v.y,1e-4),mix(1.6,2.6,vac))*pow(rim,2.2)*(.3+f)*mix(1.,.4,vac);
   gl_FragColor=vec4(col*pw*al+vec3(1.,.97,.92)*(core*2.6+diamond*1.4),1.);}`,
   });
-  const o = mesh(g, m, body, X(px), Y(py), 0.05);
-  o.rotation.z = angle;
-  return o;
+  return mesh(g, m, body, X(px), Y(py), z);
 }
-const flames = [
-  flame(0.1, 1.5, 0xffd9a8, 0xc4521c, 1.1, 185, 567, -0.3),
-  flame(0.1, 1.5, 0xffd9a8, 0xc4521c, 1.1, 289, 567, 0.3),
-  flame(0.13, 2.9, 0xcfe0ff, 0x4f63d8, 1.3, 216, 600, 0),
-  flame(0.13, 2.9, 0xcfe0ff, 0x4f63d8, 1.3, 258, 600, 0),
-];
+const flames = SSME.map(([x, z]) =>
+  flame(0.095, 2.9, 0xcfe0ff, 0x4f63d8, 1.2, 237 + x / K, 598, z),
+);
 const glow = new THREE.PointLight(0xff7a30, 3, 5, 2);
 glow.position.set(0, Y(640), 0.3);
 body.add(glow);
@@ -1301,6 +1317,83 @@ bay.traverse((o) => {
   if (o.isMesh) o.castShadow = o.receiveShadow = true;
 });
 body.add(bay);
+
+// tumpukan peluncuran: tangki eksternal jingga + dua roket pendorong padat.
+// Dibuat setelah garis sketsa/animasi rakit, jadi tidak ikut dua efek itu.
+const TZ = -0.74,
+  stack = new THREE.Group(),
+  tank = new THREE.Group(),
+  foam = mat(0xb4551c, 0, 0.92),
+  band = mat(0x8a3f14, 0, 0.9),
+  casing = mat(0xe9e9e6, 0.1, 0.55),
+  ring = mat(0x4a4d55, 0.4, 0.6);
+body.add(stack);
+stack.add(tank);
+const cyl = (g, m, r, from, to, r2 = r) =>
+  mesh(
+    new THREE.CylinderGeometry(r2, r, (to - from) * K, 48),
+    m,
+    g,
+    0,
+    Y((from + to) / 2),
+    0,
+  );
+// hidung runcing: py adalah ujung atas, base tempat menempel
+const ogive = (g, m, r, py, base) =>
+  mesh(
+    new THREE.LatheGeometry(
+      [0, 0.25, 0.5, 0.72, 0.88, 0.97, 1].map(
+        (k) =>
+          new THREE.Vector2(
+            r * Math.max(0.04, Math.sqrt(1 - k * k)),
+            (base - py) * K * k,
+          ),
+      ),
+      48,
+    ),
+    m,
+    g,
+    0,
+    Y(base),
+    0,
+  );
+cyl(tank, foam, 0.51, 140, 560);
+ogive(tank, foam, 0.51, 15, 140);
+cyl(tank, foam, 0.51, 560, 592, 0.51);
+cyl(tank, band, 0.3, 592, 604, 0.51);
+for (const py of [140, 262, 278, 470, 560]) cyl(tank, band, 0.516, py, py + 6);
+const srbs = [-1, 1].map((side) => {
+  const g = new THREE.Group();
+  stack.add(g);
+  cyl(g, casing, 0.21, 118, 598);
+  ogive(g, casing, 0.21, 55, 118);
+  cyl(g, ring, 0.27, 598, 626, 0.19);
+  for (const py of [118, 250, 385, 500]) cyl(g, ring, 0.215, py, py + 5);
+  const f = flame(0.15, 3.4, 0xfff0cf, 0xe0611c, 1.5, 237, 624, 0, {
+    value: 0,
+  });
+  g.add(f);
+  return { g, f, side };
+});
+// p1: pendorong dilepas, p2: tangki dilepas (digerakkan oleh posisi scroll)
+function launchStack(thrust) {
+  const p1 = Math.min(1, Math.max(0, (sm - 4.2) / 0.3)),
+    p2 = Math.min(1, Math.max(0, (sm - 4.55) / 0.3)),
+    away = 1 - ease((sm - 3.3) / 0.45);
+  stack.visible = sm > 3.3 && p2 < 1;
+  if (!stack.visible) return;
+  stack.position.z = -away * 7;
+  tank.position.set(0, -p2 * p2 * 9, TZ - p2 * 2);
+  tank.rotation.x = -p2 * 0.7;
+  for (const { g, f, side } of srbs) {
+    g.visible = p1 < 1;
+    g.position.set(side * (0.74 + p1 * 1.8), -p1 * p1 * 9, TZ - p1 * 0.8);
+    g.rotation.set(p1 * 0.6, 0, -side * p1 * 0.8);
+    const k = Math.min(1, thrust * 1.3) * (1 - ease(p1 * 3)) * (sm > 3.6);
+    f.visible = k > 0.02;
+    f.scale.set(k, k * (1 + Math.sin(t * 31 + side) * 0.05), k);
+  }
+}
 const solidStars = scene.children.find(
   (o) => o.isPoints && o.material.uniforms === starU,
 );
@@ -1693,26 +1786,56 @@ const tele = document.getElementById("telemetry"),
   tStat = document.getElementById("tStat");
 const num = new Intl.NumberFormat("id-ID");
 const set = (el, v) => el.textContent !== v && (el.textContent = v);
-function telemetry(fly, engine) {
+// nilai telemetri mengikuti tahap peluncuran, bukan sekadar lurus terhadap scroll
+const ALT = [
+    [3.25, 0],
+    [4, 28],
+    [4.3, 46],
+    [4.55, 113],
+    [5, 408],
+  ],
+  SPD = [
+    [3.25, 0],
+    [4, 1600],
+    [4.3, 5000],
+    [4.55, 27000],
+    [5, 27600],
+  ];
+function along(table, x) {
+  let [x0, y0] = table[0];
+  for (const [x1, y1] of table) {
+    if (x <= x1)
+      return x1 === x0
+        ? y1
+        : y0 + ((y1 - y0) * Math.max(0, x - x0)) / (x1 - x0);
+    [x0, y0] = [x1, y1];
+  }
+  return y0;
+}
+function telemetry(fly) {
   const speed =
     fly > 0.001
-      ? 27600 * Math.pow(fly, 1.6) + boost * 900 + Math.sin(t * 1.7) * 6 * fly
+      ? along(SPD, sm) + boost * 900 + Math.sin(t * 1.7) * 6 * fly
       : 0;
-  set(tAlt, num.format(Math.round(408 * fly)) + " km");
+  set(tAlt, num.format(Math.round(along(ALT, sm))) + " km");
   set(tSpd, num.format(Math.max(0, Math.round(speed / 10) * 10)) + " km/j");
   set(
     tStat,
     ignStart && burn > 0.5
       ? "Uji mesin"
-      : fly > 0.98 && engine < 0.5
-        ? sm > 5.5
-          ? "Mengorbit · sisi malam"
-          : "Mengorbit"
-        : fly > 0.02
-          ? "Lepas landas"
-          : ["Sketsa", "Dirancang", "Dirakit", "Siap uji", "Siap uji"][
-              Math.round(Math.max(0, Math.min(4, sm)))
-            ],
+      : sm > 5.5
+        ? "Mengorbit · sisi malam"
+        : sm > 4.8
+          ? "Mengorbit"
+          : sm > 4.5
+            ? "Pisah tangki"
+            : sm > 4.2
+              ? "Pisah roket pendorong"
+              : fly > 0.02
+                ? "Lepas landas"
+                : ["Sketsa", "Dirancang", "Dirakit", "Siap uji", "Siap uji"][
+                    Math.round(Math.max(0, Math.min(4, sm)))
+                  ],
   );
 }
 function build(dt) {
@@ -1741,7 +1864,7 @@ function build(dt) {
   globe.position.y -= (1 - fly) * 260;
   halo.position.copy(globe.position);
   earthshine.intensity = 0.9 * fly;
-  flameU.vac.value = fly;
+  flameU.vac.value = ease((sm - 4.2) / 0.4);
   // malam orbit di bagian Kontak; arah matahari dalam ruang lokal Bumi untuk bayangan awan
   earthU.L.value
     .copy(sunDir)
@@ -1764,11 +1887,16 @@ function build(dt) {
   // diam di meja gambar, bergerak setelah terbang
   rocket.position.multiplyScalar(fly);
   rocket.quaternion.slerp(basis, 1 - fly);
+  // menanjak hampir tegak sambil berguling, lalu merebah saat mencapai orbit
+  const asc = ease((sm - 3.5) / 0.5) * (1 - ease((sm - 4.2) / 0.6));
+  rocket.quaternion
+    .premultiply(roll.setFromAxisAngle(right, 1.2 * asc))
+    .multiply(roll.setFromAxisAngle(Y1, 1.15 * asc));
   rocket.updateMatrixWorld();
   clip.copy(cutLocal).applyMatrix4(body.matrixWorld);
   boost += ((povOn && keys.has("Space") ? 1 : 0) - boost) * Math.min(1, dt * 3);
-  // mesin utama padam setelah masuk orbit (antara Rilis dan Karya)
-  const engine = fly * (1 - ease((sm - 4.15) / 0.45));
+  // mesin utama padam menjelang tangki dilepas (antara Rilis dan Karya)
+  const engine = fly * (1 - ease((sm - 4.4) / 0.2));
   const thrust =
     Math.max(
       test * (0.16 + 0.05 * Math.sin(t * 9)) * (1 - fly),
@@ -1785,6 +1913,7 @@ function build(dt) {
     );
   });
   glow.intensity *= thrust;
+  launchStack(thrust);
   window.shipThrust = thrust;
   // kamera: tampak atas (gambar teknik) menuju tampak belakang
   body.localToWorld(center.set(0, -0.35, 0));
@@ -1797,6 +1926,10 @@ function build(dt) {
   chasePos.copy(home);
   chasePos.x += mouse.x * 1.2;
   chasePos.y -= mouse.y;
+  chasePos
+    .sub(center)
+    .multiplyScalar(1 + 0.2 * asc)
+    .add(center);
   // putar kamera hasil seret; kembali pelan ke posisi awal setelah 4 detik dilepas
   canOrbit = fly > 0.95 && !povOn && !saver;
   if (saver) {
@@ -1864,7 +1997,7 @@ function build(dt) {
   cam.updateMatrixWorld();
   updateSun(dt, fly);
   // pintu kargo membuka menjelang bagian Karya
-  const open = ease((sm - 4.45) / 0.55) * (fly > 0.95 ? 1 : 0);
+  const open = ease((sm - 4.75) / 0.25) * (fly > 0.95 ? 1 : 0);
   bay.visible = open > 0.01;
   if (bay.visible) {
     for (const o of doors) o.hinge.rotation.y = o.s * open * 2.25;
@@ -1873,7 +2006,7 @@ function build(dt) {
     payload.scale.setScalar(Math.max(0.01, ease(open * 1.6 - 0.6)));
   }
   // stasiun melintas jauh di belakang
-  station.visible = sm > 4.3 && fly > 0.95;
+  station.visible = sm > 4.7 && fly > 0.95;
   if (station.visible) {
     const p = (t * 0.007 + 0.32) % 1;
     satPos
@@ -1897,7 +2030,7 @@ function build(dt) {
     glare = seen * day * fly;
   starU.dim.value = 1 - 0.72 * glare;
   scene.backgroundIntensity = 1 - 0.68 * glare;
-  telemetry(fly, engine);
+  telemetry(fly);
   // anotasi menempel pada bagian pesawat
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   for (const n of notes) {
@@ -1932,6 +2065,7 @@ function build(dt) {
     tmp.copy(s.n).transformDirection(body.matrixWorld);
     const show =
       canOrbit &&
+      sm > 4.75 &&
       !(m && sm > 5.5) &&
       tmp.dot(orbitAx.copy(cam.position).sub(satPos)) > 0;
     s.b.classList.toggle("show", show);
@@ -1941,7 +2075,7 @@ function build(dt) {
   }
   if (!canOrbit && card.dataset.src === "spot") closeCard();
   // satelit produk: melintas pelan, berhenti saat disorot
-  const satK = ease((sm - 4.5) / 0.4);
+  const satK = ease((sm - 4.65) / 0.3);
   for (const s of sats) {
     const lit = s === hoverSat || s.text;
     if (!lit) s.phase += dt * 0.004;
@@ -2063,7 +2197,7 @@ function frame(now) {
     rcs[(Math.random() * rcs.length) | 0].until = t + R(0.08, 0.22);
   for (const r of rcs) {
     const push = r.side && acc * r.side < -0.1 && Math.sin(t * 26) > -0.35;
-    const on = sm > 3.95 && (push || r.until > t) ? 1 : 0;
+    const on = sm > 4.7 && (push || r.until > t) ? 1 : 0;
     r.k += (on - r.k) * Math.min(1, dt * 30);
     r.puffs.forEach((s, i) => {
       s.visible = r.k > 0.03;
