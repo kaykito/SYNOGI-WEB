@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Admin · Synogi</title>
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body>
+    <main id="login" hidden>
+      <form id="loginForm">
+        <h1>SYNOGI <span class="mono">admin</span></h1>
+        <label>
+          Kata sandi
+          <input
+            type="password"
+            id="pw"
+            autocomplete="current-password"
+            required
+            autofocus
+          />
+        </label>
+        <button class="btn primary">Masuk</button>
+        <p class="msg" id="loginMsg" role="alert"></p>
+      </form>
+    </main>
+
+    <div id="app" hidden>
+      <header>
+        <h1>SYNOGI <span class="mono">admin</span></h1>
+        <nav>
+          <a href="../" target="_blank" rel="noopener">Lihat situs ↗</a>
+          <button class="btn" id="logout">Keluar</button>
+        </nav>
+      </header>
+
+      <main>
+        <section>
+          <div class="head">
+            <h2>Statistik</h2>
+            <div class="seg" role="group" aria-label="Rentang waktu">
+              <button data-days="7">7 hari</button>
+              <button data-days="30" aria-pressed="true">30 hari</button>
+              <button data-days="90">90 hari</button>
+            </div>
+          </div>
+          <div class="cards" id="cards"></div>
+          <figure>
+            <svg
+              id="chart"
+              role="img"
+              aria-label="Grafik kunjungan harian"
+            ></svg>
+            <figcaption>
+              <span class="key views"></span> Tampilan halaman
+              <span class="key vis"></span> Pengunjung unik
+            </figcaption>
+          </figure>
+          <h3>Produk paling sering dibuka</h3>
+          <ul class="bars" id="topProducts"></ul>
+        </section>
+
+        <section>
+          <div class="head">
+            <h2>Karya / produk</h2>
+            <button class="btn primary" id="add">+ Tambah produk</button>
+          </div>
+          <p class="hint">
+            Dua produk teratas yang aktif tampil sebagai satelit di orbit;
+            sisanya hanya muncul di daftar teks.
+          </p>
+          <ul id="products" class="list"></ul>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="dlg">
+      <form id="pForm" method="dialog">
+        <h2 id="dlgTitle">Produk</h2>
+        <label>
+          Nama
+          <input name="name" maxlength="40" required />
+        </label>
+        <label>
+          Deskripsi
+          <textarea name="descr" rows="2" maxlength="160"></textarea>
+        </label>
+        <label>
+          Tautan (opsional)
+          <input name="url" type="url" placeholder="https://" maxlength="200" />
+        </label>
+        <label class="check"
+          ><input type="checkbox" name="active" checked /> Tampilkan di
+          situs</label
+        >
+        <p class="msg" id="pMsg" role="alert"></p>
+        <div class="row">
+          <button type="button" class="btn" id="cancel">Batal</button>
+          <button class="btn primary">Simpan</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <script src="admin.js"></script>
+  </body>
+</html>

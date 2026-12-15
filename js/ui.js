@@ -5,6 +5,42 @@ addEventListener(
   },
   true,
 );
+// statistik ringan (tanpa cookie) dan daftar produk dari server; jika server tidak punya API, isi HTML bawaan dipakai
+const vid = (() => {
+  try {
+    return (localStorage.vid ||= crypto.randomUUID());
+  } catch {
+    return "";
+  }
+})();
+const post = (url, body) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    keepalive: true,
+  }).catch(() => {});
+window.track = (kind, name) => post("/api/event", { kind, name });
+post("/api/hit", { vid });
+window.productsP = fetch("/api/products")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((list) => {
+    if (!Array.isArray(list) || !list.length) return null;
+    const dl = document.querySelector(".works dl");
+    dl.replaceChildren(
+      ...list.map((p) => {
+        const row = document.createElement("div"),
+          dt = document.createElement("dt"),
+          dd = document.createElement("dd");
+        dt.textContent = p.name;
+        dd.textContent = p.descr;
+        row.append(dt, dd);
+        return row;
+      }),
+    );
+    return list;
+  })
+  .catch(() => null);
 // UI dan suara
 const ui = document.getElementById("ui");
 let hideT;

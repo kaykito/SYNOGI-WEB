@@ -3,3 +3,4 @@ _test/
 .claude/
 .env
 *.log
+data/

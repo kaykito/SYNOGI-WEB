@@ -924,7 +924,8 @@ const sunRay = new THREE.Raycaster(),
   sunPos = new V(),
   flareP = new V(),
   toEarth = new V();
-let sunSeen = 0;
+let sunSeen = 0,
+  reached = false;
 function updateSun(dt, fly) {
   sunDirNow.copy(earthU.L.value);
   sunPos.copy(cam.position).addScaledVector(sunDirNow, 1000);
@@ -1483,6 +1484,7 @@ povBtn.onclick = () => {
 };
 document.getElementById("brief").onsubmit = (e) => {
   e.preventDefault();
+  window.track?.("brief");
   const f = new FormData(e.target);
   const text = `Halo Synogi, saya mau konsultasi proyek.\nJenis: ${f.get("jenis")}\nPerkiraan waktu: ${f.get("waktu")}\nMasalahnya: ${f.get("masalah").trim()}`;
   window.open(
@@ -1650,19 +1652,49 @@ addEventListener("pointerup", (e) => {
   document.body.classList.remove("dragging");
   if (!d || d.moved) return;
   const s = pickSat(e.clientX, e.clientY);
-  if (s)
-    openCard("sat", s.name, s.desc, e.clientX, e.clientY, {
-      label: `Tanya soal ${s.name} via WhatsApp`,
-      href: `https://wa.me/6289646544043?text=${encodeURIComponent(`Halo Synogi, saya mau tanya soal ${s.name}.`)}`,
-    });
-  else if (!card.hidden) closeCard();
+  if (s) {
+    window.track?.("product", s.name);
+    openCard(
+      "sat",
+      s.name,
+      s.desc,
+      e.clientX,
+      e.clientY,
+      s.url
+        ? { label: `Kunjungi ${s.name}`, href: s.url }
+        : {
+            label: `Tanya soal ${s.name} via WhatsApp`,
+            href: `https://wa.me/6289646544043?text=${encodeURIComponent(`Halo Synogi, saya mau tanya soal ${s.name}.`)}`,
+          },
+    );
+  } else if (!card.hidden) closeCard();
 });
 // arahkan kursor ke nama produk di teks → satelitnya ikut menyala
-document.querySelectorAll(".works dl > div").forEach((el) => {
-  const s = () =>
-    sats.find((x) => x.name === el.querySelector("dt").textContent.trim());
-  el.addEventListener("pointerenter", () => (s().text = true));
-  el.addEventListener("pointerleave", () => (s().text = false));
+const worksList = document.querySelector(".works dl");
+const satOf = (e) => {
+  const el = e.target.closest?.("dl > div");
+  return el && sats[[...worksList.children].indexOf(el)];
+};
+worksList.addEventListener("pointerover", (e) => {
+  const s = satOf(e);
+  if (s) s.text = true;
+});
+worksList.addEventListener("pointerout", (e) => {
+  const s = satOf(e);
+  if (s) s.text = false;
+});
+// nama, deskripsi, dan tautan produk diambil dari admin; dua yang pertama jadi satelit
+window.productsP?.then((list) => {
+  if (!list) return;
+  sats.forEach((s, i) => {
+    const p = list[i];
+    s.off = !p;
+    if (!p) return;
+    s.name = p.name;
+    s.desc = p.descr ? p.descr + "." : "";
+    s.url = p.url;
+    s.label.textContent = p.name;
+  });
 });
 const orbitAx = new V(),
   satPos = new V();
@@ -1895,8 +1927,8 @@ function build(dt) {
   rocket.updateMatrixWorld();
   clip.copy(cutLocal).applyMatrix4(body.matrixWorld);
   boost += ((povOn && keys.has("Space") ? 1 : 0) - boost) * Math.min(1, dt * 3);
-  // mesin utama padam menjelang tangki dilepas (antara Rilis dan Karya)
-  const engine = fly * (1 - ease((sm - 4.4) / 0.2));
+  // api mesin utama tetap menyala selama terbang
+  const engine = fly;
   const thrust =
     Math.max(
       test * (0.16 + 0.05 * Math.sin(t * 9)) * (1 - fly),
@@ -2031,6 +2063,10 @@ function build(dt) {
   starU.dim.value = 1 - 0.72 * glare;
   scene.backgroundIntensity = 1 - 0.68 * glare;
   telemetry(fly);
+  if (sm > 5.5 && !reached) {
+    reached = true;
+    window.track?.("contact");
+  }
   // anotasi menempel pada bagian pesawat
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   for (const n of notes) {
@@ -2077,6 +2113,11 @@ function build(dt) {
   // satelit produk: melintas pelan, berhenti saat disorot
   const satK = ease((sm - 4.65) / 0.3);
   for (const s of sats) {
+    if (s.off) {
+      s.g.visible = false;
+      s.label.classList.remove("show");
+      continue;
+    }
     const lit = s === hoverSat || s.text;
     if (!lit) s.phase += dt * 0.004;
     s.hover += ((lit ? 1 : 0) - s.hover) * Math.min(1, dt * 6);
