@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Synogi - Software House</title>
+    <meta
+      name="claude:search"
+      content="Prototipe website software house Synogi. Scroll untuk melihat pesawat ulang-alik digambar sebagai sketsa di kertas teknik, dirakit, diuji, lalu lepas landas ke orbit, mengikuti tahapan membuat software. Diakhiri daftar karya dan kontak."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <b>SYNOGI</b><span class="mono">software house · Indonesia</span>
+    </header>
+    <main>
+      <section id="s0">
+        <div>
+          <p class="no mono">01 — SKETSA</p>
+          <h1>Kami bangun software dari sketsa sampai jalan.</h1>
+          <p>
+            Semua mulai dari satu masalah yang kamu ceritakan. Scroll, dan lihat
+            bagaimana kami mengerjakannya.
+          </p>
+          <a class="go" href="#s6">Langsung ngobrol</a>
+        </div>
+      </section>
+      <section id="s1">
+        <div>
+          <p class="no mono">02 — RANCANG</p>
+          <h2>Digambar dulu, baru dikoding.</h2>
+          <p>
+            Alur dan layar disepakati di awal, supaya tidak ada tebak-tebakan di
+            tengah jalan.
+          </p>
+          <dl>
+            <div>
+              <dt>Kamu dapat</dt>
+              <dd>Daftar fitur, alur kerja, dan rancangan layar</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section id="s2">
+        <div>
+          <p class="no mono">03 — BANGUN</p>
+          <h2>Dirakit bagian demi bagian.</h2>
+          <p>Setiap bagian bisa dicoba begitu selesai.</p>
+          <dl>
+            <div>
+              <dt>Web</dt>
+              <dd>Aplikasi dan dashboard</dd>
+            </div>
+            <div>
+              <dt>Mobile</dt>
+              <dd>Aplikasi untuk tim di lapangan</dd>
+            </div>
+            <div>
+              <dt>Sistem internal</dt>
+              <dd>Kasir, stok, laporan, integrasi</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section id="s3">
+        <div>
+          <p class="no mono">04 — UJI</p>
+          <h2>Dinyalakan sebelum diterbangkan.</h2>
+          <p>
+            Kami uji alur penting bersama kamu, dengan data yang mirip keadaan
+            sebenarnya.
+          </p>
+          <button type="button" id="ignite" class="btn">Nyalakan mesin</button>
+        </div>
+      </section>
+      <section id="s4">
+        <div>
+          <p class="no mono">05 — RILIS</p>
+          <h2>Lepas landas.</h2>
+          <p>
+            Server, domain, data awal, dan pelatihan pengguna kami siapkan
+            sampai sistemnya dipakai.
+          </p>
+        </div>
+      </section>
+      <section id="s5" class="works">
+        <div>
+          <p class="no mono">06 — SUDAH MENGORBIT</p>
+          <h2>Produk kami sendiri.</h2>
+          <dl>
+            <div>
+              <dt>Unapos</dt>
+              <dd>Sistem kasir (POS) multi-tenant</dd>
+            </div>
+            <div>
+              <dt>Dantal</dt>
+              <dd>Platform Earned Wage Access berbasis koperasi</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section id="s6">
+        <div>
+          <p class="no mono">07 — KONTAK</p>
+          <h2>Ceritakan masalahnya. Kami gambar sketsanya.</h2>
+          <form id="brief">
+            <fieldset>
+              <legend>Jenis proyek</legend>
+              <label
+                ><input type="radio" name="jenis" value="Web" checked /><span
+                  >Web</span
+                ></label
+              >
+              <label
+                ><input type="radio" name="jenis" value="Mobile" /><span
+                  >Mobile</span
+                ></label
+              >
+              <label
+                ><input
+                  type="radio"
+                  name="jenis"
+                  value="Sistem internal"
+                /><span>Sistem internal</span></label
+              >
+            </fieldset>
+            <label class="field">
+              Perkiraan waktu
+              <select name="waktu">
+                <option>Belum tahu</option>
+                <option>Kurang dari 1 bulan</option>
+                <option>1 sampai 3 bulan</option>
+                <option>Lebih dari 3 bulan</option>
+              </select>
+            </label>
+            <label class="field">
+              Masalahnya
+              <textarea
+                name="masalah"
+                rows="3"
+                maxlength="600"
+                required
+                placeholder="Ceritakan singkat apa yang mau dibereskan"
+              ></textarea>
+            </label>
+            <button type="submit" class="btn">Kirim brief via WhatsApp</button>
+          </form>
+          <div class="contacts">
+            <div>
+              <p class="big mono">
+                <a href="https://wa.me/6289646544043" class="go"
+                  >0896-4654-4043</a
+                >
+              </p>
+              <p>WhatsApp</p>
+            </div>
+            <div>
+              <p class="big mono">
+                <a href="mailto:halo@synogi.id" class="go">halo@synogi.id</a>
+              </p>
+              <p>Email</p>
+            </div>
+          </div>
+          <footer class="credit mono">
+            Tekstur Bumi:
+            <a
+              href="https://www.solarsystemscope.com/textures/"
+              target="_blank"
+              rel="noopener"
+              >Solar System Scope</a
+            >
+            (<a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noopener"
+              >CC BY 4.0</a
+            >) dan NASA Blue Marble.
+          </footer>
+        </div>
+      </section>
+    </main>
+    <svg id="notes" aria-hidden="true"></svg>
+    <div id="povVignette" aria-hidden="true"></div>
+    <p id="povHint" class="mono"></p>
+    <div id="spots"></div>
+    <div id="telemetry" class="mono" aria-hidden="true">
+      <div><span>Ketinggian</span><b id="tAlt">0 km</b></div>
+      <div><span>Kecepatan</span><b id="tSpd">0 km/j</b></div>
+      <div><span>Status</span><b id="tStat">Sketsa</b></div>
+    </div>
+    <div id="countdown" class="mono" aria-live="assertive"></div>
+    <div id="infoCard" role="dialog" aria-live="polite" hidden>
+      <button type="button" aria-label="Tutup">×</button>
+      <h3></h3>
+      <p></p>
+      <a class="go" target="_blank" rel="noopener" hidden></a>
+    </div>
+    <nav class="mono" aria-label="Tahapan">
+      <a href="#s0">Sketsa</a><a href="#s1">Rancang</a><a href="#s2">Bangun</a
+      ><a href="#s3">Uji</a><a href="#s4">Rilis</a><a href="#s5">Karya</a
+      ><a href="#s6">Kontak</a>
+    </nav>
+    <div id="ui">
+      <button id="snd"></button><input id="vol" type="range" value="0" /><button
+        id="pov"
+      >
+        POV kokpit</button
+      ><button id="saver">Screensaver</button><button id="fs"></button>
+    </div>
+    <div id="err">
+      Animasi 3D tidak bisa dimuat. Coba muat ulang di browser yang mendukung
+      WebGL.
+    </div>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script src="js/ui.js"></script>
+    <script type="module" src="js/scene.js"></script>
+  </body>
+</html>
