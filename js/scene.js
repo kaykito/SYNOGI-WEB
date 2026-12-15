@@ -107,7 +107,7 @@ const gc = dirAt(-0.22, -0.14),
 }
 
 // bintang: banyak yang redup, sedikit yang terang, warna sesuai suhu
-const starU = { t: { value: 0 }, px: { value: dpr }, dim: { value: 1 } };
+const starU = { px: { value: dpr }, dim: { value: 1 } };
 {
   const N = small ? 5000 : 11000,
     pos = [],
@@ -153,10 +153,9 @@ const starU = { t: { value: 0 }, px: { value: dpr }, dim: { value: 1 } };
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: starU,
-      vertexShader: `attribute vec3 c;attribute float s;uniform float t,px,dim;varying vec3 k;
-  void main(){float h=fract(sin(dot(position,vec3(12.99,78.23,37.72)))*43758.55);
-  float w=.5+.5*sin(t*(1.6+h*3.5)+h*80.);float tw=h<.55?.15+1.9*w*w:1.;k=c*tw*dim;
-  gl_PointSize=max(1.5,s*px*(.75+.25*tw));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      vertexShader: `attribute vec3 c;attribute float s;uniform float px,dim;varying vec3 k;
+  void main(){k=c*dim;
+  gl_PointSize=max(1.5,s*px);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:
         "varying vec3 k;void main(){gl_FragColor=vec4(k,smoothstep(.5,.1,length(gl_PointCoord-.5)));}",
     }),
@@ -1026,20 +1025,6 @@ const station = new THREE.Group();
   station.visible = false;
   scene.add(station);
 }
-function meteor() {
-  const g = new THREE.Group();
-  const head = spr(new THREE.Color(0xffd9a0).multiplyScalar(2));
-  head.scale.setScalar(0.5);
-  g.add(head);
-  for (let i = 1; i < 28; i++) {
-    const s = spr(i < 8 ? 0xffa04a : 0xc4502a, 0.8 * (1 - i / 28));
-    s.scale.setScalar(0.42 * (1 - i / 32));
-    s.position.x = i * 0.12;
-    g.add(s);
-  }
-  return g;
-}
-
 // arah terbang: maju menyerong ke kanan depan
 const dir = new V(),
   right = new V(),
@@ -1048,8 +1033,7 @@ const dir = new V(),
   look = new V(0.2, 0.3, -2),
   home = new V();
 const objs = [],
-  FAR = 60,
-  XA = new V(1, 0, 0);
+  FAR = 60;
 function heading(yaw) {
   dir.set(Math.sin(yaw), 0.16, -Math.cos(yaw)).normalize();
   right.crossVectors(dir, new V(0, 1, 0)).normalize();
@@ -1090,27 +1074,6 @@ function spawn(
 }
 const laneBusy = () => objs.some((o) => o.lane);
 const timers = [
-  {
-    t: 3,
-    every: [7, 13],
-    run() {
-      const m = meteor();
-      m.scale.setScalar(R(0.8, 1.5));
-      const side = Math.random() < 0.5 ? -1 : 1;
-      spawn(m, {
-        r: side * R(8, 22),
-        u: R(3, 12),
-        speed: R(14, 20),
-        drift: -side * R(3, 7),
-        spin: false,
-        lane: false,
-        far: R(35, 55),
-      });
-      const b = objs[objs.length - 1];
-      m.quaternion.setFromUnitVectors(XA, b.v.clone().normalize().negate());
-      return true;
-    },
-  },
   {
     t: 5,
     every: [16, 26],
@@ -1730,7 +1693,7 @@ const tele = document.getElementById("telemetry"),
   tStat = document.getElementById("tStat");
 const num = new Intl.NumberFormat("id-ID");
 const set = (el, v) => el.textContent !== v && (el.textContent = v);
-function telemetry(fly) {
+function telemetry(fly, engine) {
   const speed =
     fly > 0.001
       ? 27600 * Math.pow(fly, 1.6) + boost * 900 + Math.sin(t * 1.7) * 6 * fly
@@ -1741,7 +1704,7 @@ function telemetry(fly) {
     tStat,
     ignStart && burn > 0.5
       ? "Uji mesin"
-      : fly > 0.98
+      : fly > 0.98 && engine < 0.5
         ? sm > 5.5
           ? "Mengorbit · sisi malam"
           : "Mengorbit"
@@ -1804,11 +1767,13 @@ function build(dt) {
   rocket.updateMatrixWorld();
   clip.copy(cutLocal).applyMatrix4(body.matrixWorld);
   boost += ((povOn && keys.has("Space") ? 1 : 0) - boost) * Math.min(1, dt * 3);
+  // mesin utama padam setelah masuk orbit (antara Rilis dan Karya)
+  const engine = fly * (1 - ease((sm - 4.15) / 0.45));
   const thrust =
     Math.max(
       test * (0.16 + 0.05 * Math.sin(t * 9)) * (1 - fly),
       fire * (1 - fly),
-      fly,
+      engine,
     ) +
     boost * 0.6 * fly;
   flames.forEach((f) => {
@@ -1932,7 +1897,7 @@ function build(dt) {
     glare = seen * day * fly;
   starU.dim.value = 1 - 0.72 * glare;
   scene.backgroundIntensity = 1 - 0.68 * glare;
-  telemetry(fly);
+  telemetry(fly, engine);
   // anotasi menempel pada bagian pesawat
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   for (const n of notes) {
@@ -2063,7 +2028,6 @@ function frame(now) {
   last = now;
   t += dt;
   flameU.t.value = t;
-  starU.t.value = t;
   timers.forEach((m) => {
     m.t -= dt;
     if (m.t <= 0 && objs.length < 3 && m.run()) m.t = R(...m.every);

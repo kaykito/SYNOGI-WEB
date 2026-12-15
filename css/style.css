@@ -12,7 +12,7 @@ body.night {
   --line: rgba(238, 243, 244, 0.26);
   --acc: #35d6c3;
   --halo: #000;
-  --fade: #000;
+  --fade: rgba(0, 0, 0, 0.82);
 }
 html {
   scroll-behavior: smooth;
